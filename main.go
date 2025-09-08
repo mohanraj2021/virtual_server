@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 	database "github.com/virtual_server/database/sqlc"
+	idlereaper "github.com/virtual_server/idle_reaper"
 	"github.com/virtual_server/logger"
 	"github.com/virtual_server/server"
 	customValidator "github.com/virtual_server/validator"
@@ -18,7 +19,7 @@ import (
 
 func main() {
 	q := make(chan bool)
-
+	ctx := context.Background()
 	if v, ok := binding.Validator.Engine().(*validator.Validate); ok {
 		// Register your custom validation
 		_ = v.RegisterValidation("region", customValidator.RegionValidator)
@@ -50,6 +51,10 @@ func main() {
 			logger.Error("server listen and serve", zap.String("error", err.Error()))
 		}
 	}()
+
+	reaper := idlereaper.New(store)
+	reaper.Reap(ctx)
+
 	quit := <-q
 	if quit {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
